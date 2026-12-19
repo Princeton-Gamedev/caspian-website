@@ -75,7 +75,7 @@ export default function Projects() {
             <span className="cabinet__press">Press start</span>
           </button>
           <div className="cabinet__text">
-            <p>An arcade machine someone left at the end of the pier. Cast a line into the Caspian and see what bites.</p>
+            <p>An arcade cabinet someone built in a corner of the E-Quad. Cast a line and see what bites.</p>
             <button className="pbtn pbtn--gold" onClick={() => { setFishing(true); sfx('open'); }}>Play</button>
           </div>
         </div>

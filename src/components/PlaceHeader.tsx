@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { LITE, useGame, useTicker } from '../game/GameContext';
-import { TH, TW, cropFor, hitTest, poke, renderTown, updateTown } from '../pixel/town';
+import { PLACES, TH, TW, cropFor, hitTest, poke, renderTown, updateTown } from '../pixel/town';
 import { make } from '../pixel/px';
 import type { Sfx } from '../game/sound';
 
@@ -57,6 +57,7 @@ export function PlaceHeader({ id, title, intro }: { id: string; title: string; i
         </Link>
       </div>
       <div className="place-header__title">
+        <p className="place-header__where">{PLACES.find((p) => p.id === id)?.landmark}</p>
         <h1>{title}</h1>
         {intro && <p>{intro}</p>}
       </div>

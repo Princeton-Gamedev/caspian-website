@@ -20,7 +20,7 @@ export default function Home() {
       <div className="home__head">
         <h1>Caspian Games</h1>
         <p className="home__tagline">{site.tagline}</p>
-        <p className="home__hint">Pick a place on the map to visit it.</p>
+        <p className="home__hint">A rainy afternoon on campus. Pick a place to visit it.</p>
       </div>
 
       <TownMap />

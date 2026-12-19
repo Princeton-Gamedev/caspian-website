@@ -51,6 +51,7 @@
 .townmap__scroller.is-pannable { overflow-x: auto; overflow-y: hidden; justify-content: flex-start; overscroll-behavior-x: contain; scrollbar-width: thin; scrollbar-color: var(--wood-d) var(--cream2); -webkit-overflow-scrolling: touch; }
 .townmap__inner { position: relative; flex: none; will-change: transform; }
 .townmap__canvas { position: absolute; inset: 0; width: 100%; height: 100%; image-rendering: pixelated; }
+.townmap__debug { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 2; }
 .townmap.is-fit { justify-self: center; }
 .townmap.is-fit .townmap__scroller { background: transparent; }
 .townmap__hint { margin: 8px 0 0; text-align: center; font-family: var(--px); font-size: 0.9rem; color: var(--cream); }
@@ -65,6 +66,8 @@
   box-shadow: 0 -2px 0 var(--ink), 0 2px 0 var(--ink), -2px 0 0 var(--ink), 2px 0 0 var(--ink);
   transition: transform .15s steps(2), background .15s;
 }
+.place__label small { display: none; font-size: 0.72rem; color: var(--ink-soft); }
+.place:hover .place__label small, .place:focus-visible .place__label small { display: block; }
 .place:hover .place__label, .place:focus-visible .place__label { background: var(--gold); transform: translate(-50%, calc(-50% - 3px)); }
 .townmap__inner.is-zooming .place__label { opacity: 0; transition: opacity .2s; }
 
@@ -87,6 +90,7 @@
   padding: 14px 22px 16px; background: var(--cream);
   box-shadow: var(--border), 0 8px 0 rgba(43,40,64,.3), inset 4px 4px 0 var(--white);
 }
+.place-header__where { font-family: var(--px); font-size: 0.9rem; color: var(--lav-deep); margin: 0 0 2px !important; }
 .place-header__title h1 { font-size: clamp(1.9rem, 1.3rem + 2.4vw, 3rem); margin: 0; }
 .place-header__title p { margin: 4px 0 0; color: var(--ink-soft); }
 

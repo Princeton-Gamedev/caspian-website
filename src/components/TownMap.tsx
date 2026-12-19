@@ -5,6 +5,8 @@ import { PLACES, TH, TW, hitTest, poke, renderTown, updateTown, type Place } fro
 import type { Sfx } from '../game/sound';
 
 const ZOOM = 2.6;
+/** Developer-only map debug view: needs a debug build *and* `debug=map` in the URL. */
+const DEBUG = __MAP_DEBUG__ && typeof location !== 'undefined' && /debug=map/.test(location.href);
 const pct = (v: number, of: number) => `${(v / of) * 100}%`;
 
 /**
@@ -19,6 +21,12 @@ export function TownMap() {
   const scroller = useRef<HTMLDivElement>(null);
   const inner = useRef<HTMLDivElement>(null);
   const cv = useRef<HTMLCanvasElement>(null);
+  const dbg = useRef<HTMLCanvasElement>(null);
+  const dbgMod = useRef<typeof import('../pixel/townDebug') | null>(null);
+  useEffect(() => {
+    if (!__MAP_DEBUG__ || !DEBUG) return;
+    import('../pixel/townDebug').then((m) => { dbgMod.current = m; m.debugReport(); });
+  }, []);
   const [scale, setScale] = useState(0);
   const [visible, setVisible] = useState(true);
   // Zoom state: `on` = scaled into a place; `animate` = use a CSS transition.
@@ -83,6 +91,12 @@ export function TownMap() {
     if (!g) return;
     if (!settings.reducedMotion) updateTown(dt);
     renderTown(g, settings.reducedMotion ? 0 : t, settings.weather, LITE);
+    if (__MAP_DEBUG__ && DEBUG && dbgMod.current && dbg.current) {
+      const q = new URLSearchParams(location.href.split('?')[1] ?? '');
+      const only = q.get('layers');
+      const on = (k: string) => !only || only.split(',').includes(k);
+      dbgMod.current.drawDebug(dbg.current.getContext('2d')!, { footprints: on('footprints'), walk: on('walk'), routes: on('routes'), windows: on('windows'), anchors: on('anchors') });
+    }
   }, [settings.reducedMotion, settings.weather]);
 
   useTicker(draw, visible && !settings.reducedMotion);
@@ -95,9 +109,19 @@ export function TownMap() {
     setTimeout(() => nav(p.path, { state: { from: p.id } }), 600);
   };
 
-  const toArt = (e: React.MouseEvent<HTMLCanvasElement>) => {
-    const r = e.currentTarget.getBoundingClientRect();
+  const toArt = (e: React.MouseEvent) => {
+    const r = cv.current!.getBoundingClientRect();
     return [((e.clientX - r.left) / r.width) * TW, ((e.clientY - r.top) / r.height) * TH] as const;
+  };
+
+  /** Creatures and students can be poked even when they wander through a place's link area. */
+  const pokeActor = (e: React.MouseEvent) => {
+    const [x, y] = toArt(e);
+    const h = hitTest(x, y);
+    if (!h || !['tiger', 'squirrel', 'student'].includes(h.kind)) return false;
+    const s = poke(h, x, y, settings.weather);
+    if (s) sfx(s as Sfx);
+    return true;
   };
 
   const zp = PLACES.find((p) => p.id === zoom.id);
@@ -119,7 +143,7 @@ export function TownMap() {
             height={TH}
             className="townmap__canvas"
             role="img"
-            aria-label="An illustrated seaside town on the Caspian coast: a clubhouse, a lighthouse, a bandstand, a post office, a pier with an arcade, and a jetty with a sailboat."
+            aria-label="An illustrated, rainy Princeton campus seen from the south: Nassau Street and FitzRandolph Gate at the top; Blair Arch and its steps on the west, Nassau Hall in the middle, the University Chapel with Firestone Library behind it on the east; Cannon Green between Whig and Clio Halls, a posting kiosk, the Engineering Quad, and the boathouse on Lake Carnegie."
             onClick={(e) => {
               const [x, y] = toArt(e);
               const s = poke(hitTest(x, y), x, y, settings.weather);
@@ -132,17 +156,22 @@ export function TownMap() {
               e.currentTarget.style.cursor = h && h.kind !== 'water' ? 'pointer' : '';
             }}
           />
+          {__MAP_DEBUG__ && DEBUG && <canvas ref={dbg} className="townmap__debug" width={TW * 4} height={TH * 4} aria-hidden="true" />}
           {PLACES.map((p) => {
             const [x, y, w, h] = p.rect;
             return (
               <a
                 key={p.id}
                 href={`#${p.path}`}
+                aria-label={`${p.name}: ${p.landmark}`}
                 className="place"
                 style={{ left: pct(x, TW), top: pct(y, TH), width: pct(w, TW), height: pct(h, TH) }}
-                onClick={(e) => { e.preventDefault(); go(p); }}
+                onClick={(e) => { e.preventDefault(); if (e.detail > 0 && pokeActor(e)) return; go(p); }}
               >
-                <span className="place__label" style={{ left: pct(p.label[0] - x, w), top: pct(p.label[1] - y, h) }}>{p.name}</span>
+                <span className="place__label" style={{ left: pct(p.label[0] - x, w), top: pct(p.label[1] - y, h) }}>
+                  {p.name}
+                  <small aria-hidden="true">{p.landmark}</small>
+                </span>
               </a>
             );
           })}

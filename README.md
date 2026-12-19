@@ -2,10 +2,12 @@
 
 The website for **Caspian Games**, a student-led video game development club at Princeton University.
 
-The home page is an illustrated pixel-art seaside town. Each place in it leads to a section of the site: the
-clubhouse (About Us), the lighthouse (Officers), the pier arcade (Projects), the bandstand (Events), the jetty
-(Join Us) and the post office (Contact). It rains by default, windows glow, and a few things respond when you
-poke them. Everything is also reachable through a plain menu, so nobody has to explore to find information.
+The home page is an illustrated pixel-art map of a rainy afternoon at Princeton. Each landmark leads to a
+section of the site: FitzRandolph Gate (Join Us), Nassau Hall (About Us), Blair Arch (Officers), Cannon Green
+(Events), a posting kiosk (Contact) and the Engineering Quad (Projects). The University Chapel, Firestone
+Library, Whig and Clio Halls, the boathouse and Lake Carnegie fill out the scene. Every building was drawn from
+reference photographs and Street View panoramas (see [Reference sources](#reference-sources-for-the-map)).
+Everything is also reachable through a plain menu, so nobody has to explore to find information.
 
 Built with React, TypeScript and Vite. Deployed as a static site on GitHub Pages.
 
@@ -139,17 +141,21 @@ repeats them as a plain list under the map.
 
 | Detail | Where |
 | --- | --- |
-| The ginger cat stretches, wanders to another spot, sits, and curls back up | On the bench beside the clubhouse (also visible in the About Us header) |
-| Water ripples where you tap | The sea, the pond and the street puddles |
-| House windows switch their lights on and off | Any house that isn't a section |
-| The frog hops between the bank and a lily pad | The pond by the bandstand |
-| A seal surfaces in the sea now and then; tap it and it dives | The sea |
+| A small tiger wanders around Cannon Green; pet it and it sits, purrs and wags its tail | Cannon Green (Events) |
+| Students walking under umbrellas give theirs a twirl | The walks around campus and along the lake. They follow the drawn paths, climb Blair's steps into the arch, slip out through FitzRandolph Gate, go in at the E-Quad doors, and walk off the edges of the map |
+| A squirrel occasionally dashes between trees; tap it and it stops, holding an acorn | The lawns |
+| Windows switch their lights on and off | The Chapel nave and Firestone Library's tower |
+| Water ripples where you tap | Lake Carnegie and the puddles on the walks |
 | A seal pup occasionally peeks over the top of a content panel | Any page |
 | An arcade machine with a small fishing game | Projects |
 
-**Ambient details:** rain (default), drifting clouds, swaying trees, chimney smoke, waves on the shore, warmly
-lit windows in rain and at night, the lighthouse beam, string lights on the bandstand, a gull on the
-lighthouse rail, the occasional flock of birds, and fireflies at night.
+Animals and students can be tapped even when they wander through a place's link area; the tap goes to them
+instead of the link.
+
+**Ambient details:** rain (default), ivy on the stone walls, orange-and-black banners, parked bicycles, fallen
+leaves, lamp reflections in puddles, chimney smoke from Nassau Hall and Blair Hall, the Chapel's stained glass
+glowing in the rain, warmly lit Gothic windows, string lights on Cannon Green, ducks and an occasional rowing crew on Lake
+Carnegie, and fireflies at night.
 
 **Settings** (top bar or menu): weather (rain / clear / night), sound (off by default; all sounds are
 synthesized, no audio files), and motion. Motion follows the visitor's system "reduce motion" setting by
@@ -159,12 +165,94 @@ default; when reduced, everything is drawn as a still picture and the peeking se
 
 There are no image files for the pixel art. Everything is drawn in code:
 
-- `src/pixel/town.ts`: the town map, its places, and all its living details and interactions
-- `src/pixel/characters.ts`: portraits, the seal, critters, fish, trees, clouds
-- `src/pixel/icons.ts`: 12×12 icons as letter grids (`k` = ink, `l` = lavender, …; see `palette.ts`)
-- `src/pixel/scenes.ts`: the generated "screens" shown on project cards and the arcade machine
+- `src/pixel/campus.ts`: the buildings. Each landmark is a `Building` with an origin, a depth baseline, ground
+  footprints, and wall `faces`. Windows are placed on a face in that face's own coordinates, and one function
+  (`winPixel`) produces each window's frame, glass, night darkness and lighting, so they can never drift apart.
+- `src/pixel/walkways.ts`: every path, defined once. The same definition paints the path, marks it walkable,
+  and anchors the network of nodes that pedestrians follow (including the Blair Arch steps and passage).
+- `src/pixel/town.ts`: the living map: walkers, the tiger, squirrels, water, weather, and the per-frame drawing.
+- `src/pixel/campusBase.ts`: palette, terrain and drawing helpers shared by the above.
+- `src/pixel/characters.ts`, `icons.ts`, `scenes.ts`: portraits, critters, icons, and the arcade screens.
 
-To move a section to a different building, edit its `rect`, `focus` and `label` in `PLACES` in `town.ts`.
+To move a section to a different landmark, edit its `rect`, `focus`, `label` and `landmark` in `PLACES` in `town.ts`.
+
+**How the map stays consistent**
+
+- Each building is painted into its own layer. The map is drawn back to front by where things meet the ground
+  (a building's baseline, a person's feet), so people pass behind buildings as well as in front of them. Blair
+  Arch is split into a passage, wings, tower and terrace, with the arch opening cut out of the tower, so people
+  can climb the steps and walk into the arch, closing their umbrellas on the top step.
+- After the buildings are composed, each window records which of its glass pixels are actually visible, and
+  lighting only touches those pixels.
+- Weather tint is applied per layer, so window light is drawn right after its own building and is still
+  covered by anyone standing in front of it.
+
+**Adding to the map**
+
+- *A window:* call `win(g, face, x, y, w, h)` inside the building's draw function, with coordinates on that
+  face. Use `keep(face, …)` to mark doors, panels and other features that windows must avoid.
+- *A path:* add a rectangle to `WALKWAYS`, then add nodes and links to the network in the same file.
+- *A tree, lamp or prop:* add it to `TREES`, `LAMPS` or `groundProp(...)` in `campus.ts`. Its footing becomes an
+  obstacle automatically.
+
+### Map debug view (developers only)
+
+A debug overlay shows building footprints and baselines, walkable areas (green) and obstacles (red), the path
+network (cyan, with exits in magenta and pause points in yellow), each walker's current route, window boxes
+coloured by building (red if any glass is hidden), and each sprite's anchor point and draw order.
+
+It is compiled in only for local development or for a build made with `VITE_MAP_DEBUG=1`. The published site
+does not contain it. To use it:
+
+```bash
+npm run dev
+# then open http://localhost:5173/?debug=map#/
+# show only some layers: ?debug=map&layers=walk,routes   (footprints, walk, routes, windows, anchors)
+```
+
+When the debug view opens, it also checks the map and logs the result to the console. The check covers:
+
+- every window sits entirely on its wall, clear of doors, panels and other windows, with all its glass visible;
+- every path segment stays on drawn path and out of every footprint, sampled every half pixel (not just at the
+  waypoints), with the feet as wide as the sprite;
+- the tiger's loop and the squirrels' dashes stay clear of benches, the tent, trunks and buildings.
+
+### Reference sources for the map
+
+The buildings are original pixel art drawn from reference imagery; no photographs are traced, overlaid or
+shipped. The map looks north, so you mostly see each building's south side, and buildings keep their real
+west/east order (Blair on the west, the Chapel and Firestone on the east).
+
+**What was examined**
+
+| Landmark | References used | What they settled |
+| --- | --- | --- |
+| Blair Arch and Blair Hall | Google Street View panorama on the Blair steps (Sep 2017), looking up at the tower and back down the steps; Street View from the courtyard side (Jun 2011); Wikimedia Commons photos from the front, from an angle, and a c. 1907 view; Google Maps visitor photos of the vaulted passage and of the steps at night | Two tall octagonal corner turrets rising well above the crenellated parapet; light limestone quoins on mottled grey walling; clock high in the centre between small windows; a large mullioned window bay on a corbelled base; carved panels over a wide Tudor (four-centred) arch; a rib-vaulted passage with hanging lanterns and the courtyard visible through it; a broad flight of steps with railings on the outer side only (the courtyard side is level); Blair Hall wings with steep slate roofs, gabled dormers, tall brick chimneys, an oriel and a street-facing gable, on a raised terrace wall |
+| Nassau Hall | Commons photos of the south front from Cannon Green; Google Maps visitor photos of the cupola and the front walk | Brown sandstone, hipped slate roof, ivy; central pavilion with pediment, oculus and a tall round-arched window; cupola with clock, arched openings, dark ogee dome, lantern and vane |
+| FitzRandolph Gate | Commons photos from Nassau Street | Four limestone piers: eagles on the taller centre pair, urns on the outer pair; wrought-iron double gate with an arched overthrow and lantern; side gates |
+| University Chapel | Commons photos of the west front, the south side and an aerial view; Google Maps visitor photo of the west front | No tower; cruciform plan; west front with octagonal pinnacled turrets, the Great West Window and a deep carved portal; buttressed nave and a south transept gable; pale stone with a grey slate roof |
+| Firestone Library | Google Maps photo | Grey Collegiate Gothic block with a tall square tower (shown rising behind the Chapel) |
+| Cannon Green, Whig and Clio Halls | Commons photos of Cannon Green (including c. 1909) and of Whig and Clio; Princeton Alumni Weekly and University Archives articles | The Big Cannon is buried muzzle-down (since 1840), only the breech showing; Whig and Clio are white marble Greek Revival temples with six-column Ionic porticoes on the green's south side |
+| Engineering Quadrangle | Google Street View at 50 Olden St (Jun 2026); Princetoniana Museum building record | 1962 modernist block: flat roof, red brick with punched windows on a limestone base, limestone entrance block with a thin canopy over a glass lobby |
+| Boathouse | Commons photos of the Shea Rowing Center from the lake and the land side | Cream stucco, low hipped roofs, square crenellated tower with a flagpole right of centre, a row of pointed boat bays, a red-painted upper loggia |
+
+**Tried but not accessible:** full-resolution Wikimedia Commons originals (the image server answered "too many
+requests", so search thumbnails, Street View and Google Maps visitor photos were used instead); the Wikipedia
+article on Blair Hall (not found at the expected address); Commons searches for Firestone Library and the
+Engineering Quadrangle (no usable results; Google Maps was used instead).
+
+**Not consulted:** Princeton's official virtual tour; Street View for Nassau Hall, the Chapel, Firestone, Whig and
+Clio, and the boathouse (several still photos were used for each instead); 360° imagery inside the Blair passage
+or the Chapel. No reference was looked for a posting kiosk, so it is generic.
+
+**Deliberate liberties**
+
+- The campus is compressed to fit one screen; distances are not to scale.
+- Blair Arch is shown from its staircase side, which really faces southwest, toward the old railway station.
+- Nassau Hall's bronze tigers guard its north steps; they have been brought round to the visible side.
+- Whig and Clio face each other across a lawn; both are drawn facing the viewer so their porticoes read.
+- The striped tent on Cannon Green, the posting kiosk, and the arcade glimpsed in the E-Quad lobby are inventions
+  for the site.
 
 The official logo (`public/brand/`) is used exactly as supplied, only cropped and resized. Its circuit lines are
 black, so it always sits on a cream surface.
